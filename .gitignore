@@ -1,0 +1,13 @@
+node_modules
+.env
+.env.*
+.DS_Store
+dist
+.build
+coverage
+.next
+out
+**/*.log
+frontend/.next
+frontend/node_modules
+backend/node_modules

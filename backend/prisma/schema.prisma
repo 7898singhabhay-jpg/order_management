@@ -1,0 +1,197 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Tenant {
+  id          String      @id @default(cuid())
+  name        String
+  slug        String      @unique
+  logoUrl     String?
+  address     String?
+  phone       String?
+  plan        String      @default("starter")
+  status      String      @default("active")
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  branches    Branch[]
+  users       User[]
+  deletedAt   DateTime?
+}
+
+model Branch {
+  id          String      @id @default(cuid())
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  tenantId    String
+  name        String
+  location    String?
+  tableCount  Int         @default(0)
+  currency    String      @default("INR")
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  tables      Table[]
+  menuItems   MenuItem[]
+  sessions    CustomerSession[]
+  deletedAt   DateTime?
+}
+
+model User {
+  id          String   @id @default(cuid())
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  tenantId    String
+  name        String
+  email       String   @unique
+  password    String
+  role        Role     @default(OWNER)
+  branchId    String?
+  branch      Branch?  @relation(fields: [branchId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+}
+
+enum Role {
+  SUPER_ADMIN
+  OWNER
+  MANAGER
+  STAFF
+}
+
+model Table {
+  id           String             @id @default(cuid())
+  branch       Branch             @relation(fields: [branchId], references: [id])
+  branchId     String
+  number       String
+  status       TableStatus        @default(AVAILABLE)
+  description  String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  sessions     CustomerSession[]
+  deletedAt    DateTime?
+}
+
+enum TableStatus {
+  AVAILABLE
+  OCCUPIED
+  BILLING_PENDING
+}
+
+model MenuCategory {
+  id          String      @id @default(cuid())
+  branch      Branch      @relation(fields: [branchId], references: [id])
+  branchId    String
+  name        String
+  description String?
+  sortOrder   Int         @default(0)
+  items       MenuItem[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  deletedAt   DateTime?
+}
+
+model MenuItem {
+  id           String       @id @default(cuid())
+  branch       Branch       @relation(fields: [branchId], references: [id])
+  branchId     String
+  category     MenuCategory @relation(fields: [categoryId], references: [id])
+  categoryId   String
+  name         String
+  description  String?
+  imageUrl     String?
+  price        Float
+  isVeg        Boolean      @default(true)
+  available    Boolean      @default(true)
+  sortOrder    Int          @default(0)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  deletedAt    DateTime?
+  orderItems   OrderItem[]
+}
+
+model CustomerSession {
+  id            String          @id @default(cuid())
+  tenant        Tenant          @relation(fields: [tenantId], references: [id])
+  tenantId      String
+  branch        Branch          @relation(fields: [branchId], references: [id])
+  branchId      String
+  table         Table           @relation(fields: [tableId], references: [id])
+  tableId       String
+  customerName  String
+  mobileNumber  String
+  status        SessionStatus   @default(ACTIVE)
+  orders        Order[]
+  activeAt      DateTime        @default(now())
+  closedAt      DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  deletedAt     DateTime?
+}
+
+enum SessionStatus {
+  ACTIVE
+  CLOSED
+}
+
+model Order {
+  id             String         @id @default(cuid())
+  session        CustomerSession @relation(fields: [sessionId], references: [id])
+  sessionId      String
+  source         OrderSource    @default(MOBILE)
+  status         OrderStatus    @default(NEW)
+  orderItems     OrderItem[]
+  totalAmount    Float          @default(0)
+  taxAmount      Float          @default(0)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  deletedAt      DateTime?
+}
+
+enum OrderSource {
+  MOBILE
+  POS
+}
+
+enum OrderStatus {
+  NEW
+  ACCEPTED
+  PREPARING
+  READY
+  SERVED
+  REJECTED
+}
+
+model OrderItem {
+  id          String   @id @default(cuid())
+  order       Order    @relation(fields: [orderId], references: [id])
+  orderId     String
+  menuItem    MenuItem @relation(fields: [menuItemId], references: [id])
+  menuItemId  String
+  quantity    Int
+  unitPrice   Float
+  note        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Invoice {
+  id           String   @id @default(cuid())
+  session      CustomerSession @relation(fields: [sessionId], references: [id])
+  sessionId    String
+  amount       Float
+  taxAmount    Float
+  discount     Float  @default(0)
+  finalAmount  Float
+  method       PaymentMethod
+  issuedAt     DateTime @default(now())
+  createdAt    DateTime @default(now())
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  UPI
+}
